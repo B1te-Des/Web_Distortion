@@ -124,6 +124,25 @@
     .mixer-grid input[type="range"] {
       accent-color: #a6e3a1;
     }
+        footer {
+      margin-top: 22px;
+      padding-top: 14px;
+      border-top: 1px solid #313244;
+      text-align: center;
+      font-size: 0.8rem;
+      color: #6c7086;
+    }
+    footer a {
+      color: #89b4fa;
+      text-decoration: none;
+      font-weight: bold;
+      transition: 0.15s;
+    }
+    footer a:hover {
+      color: #fab387;
+      text-decoration: underline;
+    }
+
   </style>
 </head>
 <body>
@@ -177,7 +196,7 @@
       </div>
     </div>
 
-    <div class="section-label">Master Mixer</div>
+        <div class="section-label">Master Mixer</div>
     <div class="mixer-grid">
       <div class="control-group">
         <div class="control-header">
@@ -195,7 +214,13 @@
         <input type="range" id="master" min="0" max="1" step="0.01" value="0.65" />
       </div>
     </div>
+
+    <footer>
+      Built by <a href="https://github.com/B1te-Des" target="_blank" rel="noopener noreferrer">B1te-Des</a> ·
+      <a href="https://github.com/B1te-Des/Web_Distortion" target="_blank" rel="noopener noreferrer">Source Code</a>
+    </footer>
   </div>
+
 
   <script>
     let audioCtx = null;
