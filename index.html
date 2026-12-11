@@ -1,0 +1,448 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Web Audio Lead Distortion & Master Mixer</title>
+  <style>
+    * { box-sizing: border-box; font-family: 'JetBrains Mono', system-ui, sans-serif; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: #11111b;
+      color: #cdd6f4;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      padding: 20px;
+    }
+    .pedal {
+      background: #1e1e2e;
+      border: 2px solid #313244;
+      border-radius: 16px;
+      padding: 28px;
+      width: 100%;
+      max-width: 660px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.6);
+    }
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 20px;
+    }
+    h1 {
+      margin: 0;
+      font-size: 1.2rem;
+      color: #fab387;
+      letter-spacing: 0.5px;
+    }
+    .led {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      background: #45475a;
+      transition: 0.2s;
+    }
+    .led.active {
+      background: #f38ba8;
+      box-shadow: 0 0 12px #f38ba8;
+    }
+    canvas {
+      width: 100%;
+      height: 140px;
+      background: #181825;
+      border: 1px solid #313244;
+      border-radius: 10px;
+      display: block;
+      margin-bottom: 20px;
+    }
+    .buttons {
+      display: flex;
+      gap: 10px;
+      margin-bottom: 22px;
+    }
+    button, .file-btn {
+      flex: 1;
+      padding: 12px;
+      border: none;
+      border-radius: 8px;
+      font-weight: bold;
+      font-size: 0.85rem;
+      cursor: pointer;
+      background: #313244;
+      color: #cdd6f4;
+      text-align: center;
+      transition: 0.15s;
+    }
+    button:hover, .file-btn:hover { background: #45475a; }
+    button.active, .file-btn.active {
+      background: #fab387;
+      color: #11111b;
+    }
+    .file-btn { flex: 0.65; }
+    .section-label {
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      color: #6c7086;
+      margin: 14px 0 8px;
+    }
+    .controls {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+    }
+    .mixer-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+      background: #14141f;
+      padding: 14px;
+      border-radius: 12px;
+      border: 1px solid #45475a;
+    }
+    .control-group {
+      background: #181825;
+      padding: 12px 14px;
+      border-radius: 10px;
+      border: 1px solid #313244;
+    }
+    .control-header {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.82rem;
+      margin-bottom: 8px;
+      color: #a6adc8;
+    }
+    .control-header span:last-child { color: #89b4fa; font-weight: bold; }
+    input[type="range"] {
+      width: 100%;
+      accent-color: #fab387;
+      cursor: pointer;
+    }
+    .mixer-grid input[type="range"] {
+      accent-color: #a6e3a1;
+    }
+  </style>
+</head>
+<body>
+  <div class="pedal">
+    <header>
+      <h1>OVERDRIVE // LEAD DELAY</h1>
+      <div class="led" id="led"></div>
+    </header>
+
+    <canvas id="scope" width="600" height="140"></canvas>
+
+    <div class="buttons">
+      <button id="btn-riff">Play Riff (riff.wav)</button>
+      <button id="btn-mic">Live Guitar Input</button>
+      <label for="file-upload" class="file-btn" id="lbl-upload">Load WAV</label>
+      <input type="file" id="file-upload" accept="audio/*" style="display:none;" />
+    </div>
+
+    <div class="section-label">Pedal &amp; Cab Stage</div>
+    <div class="controls">
+      <div class="control-group">
+        <div class="control-header">
+          <span>DRIVE (Saturation)</span>
+          <span id="val-drive">14</span>
+        </div>
+        <input type="range" id="drive" min="1" max="50" step="0.5" value="14" />
+      </div>
+
+      <div class="control-group">
+        <div class="control-header">
+          <span>TONE (Cab Low-Pass)</span>
+          <span id="val-tone">3200 Hz</span>
+        </div>
+        <input type="range" id="tone" min="800" max="6500" step="50" value="3200" />
+      </div>
+
+      <div class="control-group">
+        <div class="control-header">
+          <span>DELAY MIX</span>
+          <span id="val-delay">25%</span>
+        </div>
+        <input type="range" id="delay" min="0" max="0.6" step="0.01" value="0.25" />
+      </div>
+
+      <div class="control-group">
+        <div class="control-header">
+          <span>DELAY FEEDBACK</span>
+          <span id="val-feedback">35%</span>
+        </div>
+        <input type="range" id="feedback" min="0" max="0.75" step="0.01" value="0.35" />
+      </div>
+    </div>
+
+    <div class="section-label">Master Mixer</div>
+    <div class="mixer-grid">
+      <div class="control-group">
+        <div class="control-header">
+          <span>STEREO PAN (L / R)</span>
+          <span id="val-pan">CENTER</span>
+        </div>
+        <input type="range" id="pan" min="-1" max="1" step="0.05" value="0" />
+      </div>
+
+      <div class="control-group">
+        <div class="control-header">
+          <span>MASTER LEVEL</span>
+          <span id="val-master">65%</span>
+        </div>
+        <input type="range" id="master" min="0" max="1" step="0.01" value="0.65" />
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let audioCtx = null;
+    let shaper, cabFilter, delayNode, feedbackGain, wetGain, pannerNode, masterGain, analyser;
+    let activeSource = null;
+    let mode = null; // 'riff' | 'custom' | 'mic'
+
+    const led = document.getElementById("led");
+    const btnRiff = document.getElementById("btn-riff");
+    const btnMic = document.getElementById("btn-mic");
+    const lblUpload = document.getElementById("lbl-upload");
+
+    function makeDistortionCurve(drive) {
+      const samples = 44100;
+      const curve = new Float32Array(samples);
+      const norm = Math.tanh(drive);
+      for (let i = 0; i < samples; i++) {
+        const x = (i * 2) / samples - 1;
+        curve[i] = Math.tanh(drive * x) / norm;
+      }
+      return curve;
+    }
+
+    function initAudio() {
+      if (audioCtx) return;
+      audioCtx = new (window.AudioContext || window.webkitAudioContext)({
+        latencyHint: "interactive"
+      });
+
+      shaper = audioCtx.createWaveShaper();
+      shaper.curve = makeDistortionCurve(parseFloat(document.getElementById("drive").value));
+      shaper.oversample = "2x";
+
+      cabFilter = audioCtx.createBiquadFilter();
+      cabFilter.type = "lowpass";
+      cabFilter.frequency.value = parseFloat(document.getElementById("tone").value);
+      cabFilter.Q.value = 1.2;
+
+      delayNode = audioCtx.createDelay(1.0);
+      delayNode.delayTime.value = 0.34;
+
+      feedbackGain = audioCtx.createGain();
+      feedbackGain.gain.value = parseFloat(document.getElementById("feedback").value);
+
+      wetGain = audioCtx.createGain();
+      wetGain.gain.value = parseFloat(document.getElementById("delay").value);
+
+      pannerNode = audioCtx.createStereoPanner();
+      pannerNode.pan.value = parseFloat(document.getElementById("pan").value);
+
+      masterGain = audioCtx.createGain();
+      masterGain.gain.value = parseFloat(document.getElementById("master").value);
+
+      analyser = audioCtx.createAnalyser();
+      analyser.fftSize = 2048;
+
+      shaper.connect(cabFilter);
+      cabFilter.connect(pannerNode);
+
+      cabFilter.connect(delayNode);
+      delayNode.connect(feedbackGain);
+      feedbackGain.connect(delayNode);
+      delayNode.connect(wetGain);
+      wetGain.connect(pannerNode);
+
+      pannerNode.connect(masterGain);
+      masterGain.connect(analyser);
+      analyser.connect(audioCtx.destination);
+
+      drawScope();
+    }
+
+    function stopCurrentSource() {
+      if (activeSource) {
+        if (activeSource.stop) {
+          try { activeSource.stop(); } catch (_) {}
+        }
+        if (activeSource.disconnect) activeSource.disconnect();
+        if (activeSource.mediaStream) {
+          activeSource.mediaStream.getTracks().forEach(t => t.stop());
+        }
+        activeSource = null;
+      }
+      btnRiff.classList.remove("active");
+      btnMic.classList.remove("active");
+      lblUpload.classList.remove("active");
+      led.classList.remove("active");
+      mode = null;
+    }
+
+    async function playArrayBuffer(arrayBuffer, sourceType) {
+      stopCurrentSource();
+      const decodedBuffer = await audioCtx.decodeAudioData(arrayBuffer);
+
+      const bufferSource = audioCtx.createBufferSource();
+      bufferSource.buffer = decodedBuffer;
+      bufferSource.loop = true;
+
+      bufferSource.connect(shaper);
+      bufferSource.start(0);
+
+      activeSource = bufferSource;
+      mode = sourceType;
+      led.classList.add("active");
+      if (sourceType === "riff") btnRiff.classList.add("active");
+      if (sourceType === "custom") lblUpload.classList.add("active");
+    }
+
+    // 1. Play bundled riff.wav
+    btnRiff.addEventListener("click", async () => {
+      initAudio();
+      if (audioCtx.state === "suspended") await audioCtx.resume();
+
+      if (mode === "riff") {
+        stopCurrentSource();
+        return;
+      }
+
+      try {
+        const res = await fetch("riff.wav");
+        if (!res.ok) throw new Error("riff.wav not found");
+        const buf = await res.arrayBuffer();
+        await playArrayBuffer(buf, "riff");
+      } catch (err) {
+        alert("Failed to load riff.wav: " + err.message);
+      }
+    });
+
+    // 2. Load custom WAV/audio file from disk
+    document.getElementById("file-upload").addEventListener("change", async (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      initAudio();
+      if (audioCtx.state === "suspended") await audioCtx.resume();
+
+      const buf = await file.arrayBuffer();
+      await playArrayBuffer(buf, "custom");
+      e.target.value = "";
+    });
+
+    // 3. Live guitar / audio interface input
+    btnMic.addEventListener("click", async () => {
+      initAudio();
+      if (audioCtx.state === "suspended") await audioCtx.resume();
+
+      if (mode === "mic") {
+        stopCurrentSource();
+        return;
+      }
+      stopCurrentSource();
+
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({
+          audio: {
+            echoCancellation: false,
+            noiseSuppression: false,
+            autoGainControl: false,
+            latency: 0
+          }
+        });
+        const micSource = audioCtx.createMediaStreamSource(stream);
+        micSource.connect(shaper);
+        activeSource = micSource;
+        mode = "mic";
+        btnMic.classList.add("active");
+        led.classList.add("active");
+      } catch (err) {
+        alert("Could not access audio input: " + err.message);
+      }
+    });
+
+    // Pedal Controls
+    document.getElementById("drive").addEventListener("input", (e) => {
+      const val = parseFloat(e.target.value);
+      document.getElementById("val-drive").textContent = val;
+      if (shaper) shaper.curve = makeDistortionCurve(val);
+    });
+
+    document.getElementById("tone").addEventListener("input", (e) => {
+      const val = parseFloat(e.target.value);
+      document.getElementById("val-tone").textContent = `${val} Hz`;
+      if (cabFilter) cabFilter.frequency.setTargetAtTime(val, audioCtx.currentTime, 0.01);
+    });
+
+    document.getElementById("delay").addEventListener("input", (e) => {
+      const val = parseFloat(e.target.value);
+      document.getElementById("val-delay").textContent = `${Math.round(val * 100)}%`;
+      if (wetGain) wetGain.gain.setTargetAtTime(val, audioCtx.currentTime, 0.01);
+    });
+
+    document.getElementById("feedback").addEventListener("input", (e) => {
+      const val = parseFloat(e.target.value);
+      document.getElementById("val-feedback").textContent = `${Math.round(val * 100)}%`;
+      if (feedbackGain) feedbackGain.gain.setTargetAtTime(val, audioCtx.currentTime, 0.01);
+    });
+
+    // Master Mixer Controls
+    document.getElementById("pan").addEventListener("input", (e) => {
+      const val = parseFloat(e.target.value);
+      const label = document.getElementById("val-pan");
+      if (val === 0) label.textContent = "CENTER";
+      else if (val < 0) label.textContent = `L ${Math.round(Math.abs(val) * 100)}%`;
+      else label.textContent = `R ${Math.round(val * 100)}%`;
+
+      if (pannerNode) pannerNode.pan.setTargetAtTime(val, audioCtx.currentTime, 0.01);
+    });
+
+    document.getElementById("master").addEventListener("input", (e) => {
+      const val = parseFloat(e.target.value);
+      document.getElementById("val-master").textContent = `${Math.round(val * 100)}%`;
+      if (masterGain) masterGain.gain.setTargetAtTime(val, audioCtx.currentTime, 0.01);
+    });
+
+    // Real-time Oscilloscope
+    function drawScope() {
+      const canvas = document.getElementById("scope");
+      const ctx = canvas.getContext("2d");
+      const bufferLength = analyser.frequencyBinCount;
+      const dataArray = new Uint8Array(bufferLength);
+
+      function render() {
+        requestAnimationFrame(render);
+        analyser.getByteTimeDomainData(dataArray);
+
+        ctx.fillStyle = "#181825";
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+        ctx.lineWidth = 2.5;
+        ctx.strokeStyle = mode ? "#fab387" : "#45475a";
+        ctx.beginPath();
+
+        const sliceWidth = canvas.width / bufferLength;
+        let x = 0;
+
+        for (let i = 0; i < bufferLength; i++) {
+          const v = dataArray[i] / 128.0;
+          const y = (v * canvas.height) / 2;
+          if (i === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+          x += sliceWidth;
+        }
+
+        ctx.lineTo(canvas.width, canvas.height / 2);
+        ctx.stroke();
+      }
+      render();
+    }
+  </script>
+</body>
+</html>
